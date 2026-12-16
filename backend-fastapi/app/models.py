@@ -27,7 +27,7 @@ class Company(Base):
     email = Column(String(255), nullable=True)
     mail_durumu = Column(Enum("bekliyor", "bulundu", "bulunamadi", "manuel_eklendi"), default="bekliyor", index=True)
     adres = Column(Text, nullable=True)
-    telefon = Column(String(50), nullable=True)
+    telefon = Column(String(255), nullable=True)
     crm_durumu = Column(String(100), nullable=True)
     olusturma_tarihi = Column(DateTime, server_default=func.now())
     guncelleme_tarihi = Column(DateTime, server_default=func.now(), onupdate=func.now())
