@@ -9,14 +9,14 @@
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans">
   <div class="min-h-screen flex flex-col">
-    <header class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shadow">
+    <header class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow">
       <div>
         <h1 class="text-lg font-bold tracking-tight">Kurumsal Mail Otomasyon Paneli</h1>
-        <p class="text-xs text-slate-400">Excel Veri Ayrıştırma • E-Posta Kazıma • n8n Webhook Yönetimi</p>
+        <p class="text-xs text-slate-400">Excel Veri Ayrıştırma • Yetkili & E-Posta Kazıma • n8n Webhook Yönetimi</p>
       </div>
       <div class="flex items-center gap-3">
         <button onclick="triggerScraper()" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-2 rounded">
-          Mail Taramasını Tetikle (50 Firma)
+          Hemen Tara (50 Firma)
         </button>
         <button onclick="refreshAll()" class="bg-slate-700 hover:bg-slate-600 text-xs font-medium px-3 py-2 rounded">
           Verileri Yenile
@@ -25,9 +25,9 @@
     </header>
 
     <nav class="bg-white border-b px-6 flex gap-6 text-sm font-medium overflow-x-auto">
-      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap">1. Genel Bakış & Excel</button>
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap">1. Genel Bakış & Firma Listesi</button>
       <button onclick="switchTab('hatali')" id="tab-hatali" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">2. Hatalı/Belirsiz Kodlar</button>
-      <button onclick="switchTab('manuel')" id="tab-manuel" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">3. Manuel Mail Ekle</button>
+      <button onclick="switchTab('manuel')" id="tab-manuel" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">3. Manuel Mail & Yetkili Ekle</button>
       <button onclick="switchTab('grup0')" id="tab-grup0" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">4. Tanıtım Kampanyası (0)</button>
       <button onclick="switchTab('grup1')" id="tab-grup1" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">5. ISO Belgeli Tarihli (1)</button>
       <button onclick="switchTab('loglar')" id="tab-loglar" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">6. n8n Gönderim Logları</button>
@@ -36,11 +36,56 @@
     <main class="flex-1 max-w-7xl w-full mx-auto p-6">
       <div id="alert-box" class="hidden mb-4 p-4 rounded-lg text-sm font-medium"></div>
 
+      <!-- TAB 1: DASHBOARD & DETAY FİRMA GÖRSELLEŞTİRME -->
       <section id="view-dashboard" class="space-y-6">
+        <div class="flex items-center justify-between">
+          <p class="text-xs text-slate-500">Detaylarını görmek ve düzenlemek istediğiniz kartın üzerine tıklayın:</p>
+        </div>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="stats-cards"></div>
 
+        <!-- Seçili Kartın Detay Tablosu -->
+        <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div>
+              <h2 id="explorer-title" class="text-base font-semibold text-slate-800">Grup 0 (Hemen Mail) - Firma Listesi</h2>
+              <p id="explorer-subtitle" class="text-xs text-slate-500">Çekilen sektör, yetkili kişi/ünvan ve iletişim bilgileri</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="explorer-search" type="text" placeholder="Firma adı ara..." onkeyup="if(event.key==='Enter') loadExplorer(0)" class="border rounded-lg px-3 py-1.5 text-xs w-56" />
+              <button onclick="loadExplorer(0)" class="bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs">Ara</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Kod</th>
+                  <th class="p-2.5">Firma Ünvanı</th>
+                  <th class="p-2.5">Sektör</th>
+                  <th class="p-2.5">Yetkili Kişi</th>
+                  <th class="p-2.5">Yetkili Ünvanı</th>
+                  <th class="p-2.5">Web & E-Posta</th>
+                  <th class="p-2.5">Durum</th>
+                  <th class="p-2.5">Düzenle</th>
+                </tr>
+              </thead>
+              <tbody id="explorer-tbody" class="divide-y"></tbody>
+            </table>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 text-xs text-slate-500">
+            <span id="explorer-page-info">0 kayıt</span>
+            <div class="flex gap-2">
+              <button onclick="changeExplorerPage(-1)" class="border px-3 py-1 rounded hover:bg-slate-100">Önceki</button>
+              <button onclick="changeExplorerPage(1)" class="border px-3 py-1 rounded hover:bg-slate-100">Sonraki</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Excel Yükleme Alanı -->
         <div class="bg-white p-6 rounded-xl border shadow-sm">
-          <h2 class="text-base font-semibold mb-2">Excel Dosyası Yükle (.xlsx)</h2>
+          <h2 class="text-base font-semibold mb-2">Yeni Excel Dosyası Yükle (.xlsx)</h2>
           <p class="text-xs text-slate-500 mb-4">Çoklu sayfa yapısı otomatik okunur. 0 (Hemen), 1 (Tarihli/ISO) ve -1 (Hariç) kodları ayrıştırılır.</p>
           <div class="flex flex-wrap items-center gap-4">
             <input type="file" id="excel-file" accept=".xlsx,.xls" class="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
@@ -51,6 +96,7 @@
         </div>
       </section>
 
+      <!-- TAB 2: HATALI KAYITLAR -->
       <section id="view-hatali" class="hidden bg-white p-6 rounded-xl border shadow-sm">
         <h2 class="text-base font-semibold mb-1">Durum Kodu Boş veya Hatalı Olan Firmalar</h2>
         <p class="text-xs text-slate-500 mb-4">Excel'de boş bırakılmış veya -13 gibi geçersiz kod girilmiş kayıtları buradan atayabilirsiniz.</p>
@@ -59,7 +105,7 @@
             <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
               <tr>
                 <th class="p-3">Sicil No</th>
-                <th class="p-3">Firma Unvanı</th>
+                <th class="p-3">Firma Ünvanı</th>
                 <th class="p-3">Gelen Değer</th>
                 <th class="p-3">İşlem (Kod Ata)</th>
               </tr>
@@ -69,17 +115,20 @@
         </div>
       </section>
 
+      <!-- TAB 3: MANUEL MAIL & YETKİLİ EKLE -->
       <section id="view-manuel" class="hidden bg-white p-6 rounded-xl border shadow-sm">
         <h2 class="text-base font-semibold mb-1">E-Posta Adresi Bulunamayan Firmalar (Grup 0 ve 1)</h2>
-        <p class="text-xs text-slate-500 mb-4">Otomatik taramada mail bulunamayan firmalara manuel mail ekleyerek kampanya havuzuna dahil edin.</p>
+        <p class="text-xs text-slate-500 mb-4">Otomatik taramada mail bulunamayan firmalara E-Posta, Yetkili Kişi ve Ünvan bilgisi girerek kampanya havuzuna ekleyin.</p>
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-slate-100 text-slate-600 text-xs uppercase">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-100 text-slate-600 uppercase">
               <tr>
                 <th class="p-3">Grup</th>
-                <th class="p-3">Firma Unvanı</th>
-                <th class="p-3">Web / Arama</th>
-                <th class="p-3">E-Posta Adresi Girin</th>
+                <th class="p-3">Firma Ünvanı</th>
+                <th class="p-3">Sektör</th>
+                <th class="p-3">Yetkili Kişi</th>
+                <th class="p-3">Yetkili Ünvanı</th>
+                <th class="p-3">E-Posta Adresi</th>
                 <th class="p-3">Kaydet</th>
               </tr>
             </thead>
@@ -88,60 +137,107 @@
         </div>
       </section>
 
-      <section id="view-grup0" class="hidden grid md:grid-cols-2 gap-6">
-        <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
-          <h2 class="text-base font-semibold">Grup 0 - Dinamik Tanıtım Mail Şablonu</h2>
-          <p class="text-xs text-slate-500">Değişkenler: <code>{{kisa_unvan}}</code>, <code>{{firma_unvani}}</code>, <code>{{sektor}}</code>, <code>{{ilce}}</code></p>
-          <div>
-            <label class="block text-xs font-medium mb-1">Mail Konusu</label>
-            <input id="tpl0-subject" type="text" class="w-full border rounded-lg p-2 text-sm" />
+      <!-- TAB 4: GRUP 0 KAMPANYA -->
+      <section id="view-grup0" class="hidden space-y-6">
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
+            <h2 class="text-base font-semibold">Grup 0 - Dinamik Tanıtım Mail Şablonu</h2>
+            <p class="text-xs text-slate-500">
+              Değişkenler: <code>{{hitap}}</code>, <code>{{yetkili_kisi}}</code>, <code>{{yetkili_unvan}}</code>, <code>{{kisa_unvan}}</code>, <code>{{firma_unvani}}</code>, <code>{{sektor}}</code>
+            </p>
+            <div>
+              <label class="block text-xs font-medium mb-1">Mail Konusu</label>
+              <input id="tpl0-subject" type="text" class="w-full border rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Mail İçeriği</label>
+              <textarea id="tpl0-body" rows="7" class="w-full border rounded-lg p-2 text-sm"></textarea>
+            </div>
+            <div class="flex gap-3">
+              <button onclick="saveAndPreview(0)" class="bg-slate-800 text-white text-xs px-4 py-2 rounded-lg">Şablonu Kaydet & Önizle</button>
+              <button onclick="launchCampaign(0)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">n8n Gönderimini Başlat</button>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-medium mb-1">Mail İçeriği</label>
-            <textarea id="tpl0-body" rows="7" class="w-full border rounded-lg p-2 text-sm"></textarea>
-          </div>
-          <div class="flex gap-3">
-            <button onclick="saveAndPreview(0)" class="bg-slate-800 text-white text-xs px-4 py-2 rounded-lg">Şablonu Kaydet & Önizle</button>
-            <button onclick="launchCampaign(0)" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">n8n Gönderimini Başlat</button>
+          <div class="bg-white p-6 rounded-xl border shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-600 mb-3">Canlı Önizleme (Gerçek Firma & Yetkili Verisi)</h3>
+            <div id="preview-0" class="bg-slate-50 p-4 rounded-lg border text-sm space-y-2">
+              <p class="text-xs text-slate-400">Önizleme için "Şablonu Kaydet & Önizle" butonuna tıklayın.</p>
+            </div>
           </div>
         </div>
+
         <div class="bg-white p-6 rounded-xl border shadow-sm">
-          <h3 class="text-sm font-semibold text-slate-600 mb-3">Canlı Önizleme (Gerçek Firma Verisi)</h3>
-          <div id="preview-0" class="bg-slate-50 p-4 rounded-lg border text-sm space-y-2">
-            <p class="text-xs text-slate-400">Önizleme için "Şablonu Kaydet & Önizle" butonuna tıklayın.</p>
+          <h3 class="text-sm font-semibold mb-3">Grup 0 - Gönderime Hazır Firmalar ve Çekilen Yetkili Bilgileri</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Firma Ünvanı</th>
+                  <th class="p-2.5">Sektör</th>
+                  <th class="p-2.5">Yetkili Kişi</th>
+                  <th class="p-2.5">Yetkili Ünvanı</th>
+                  <th class="p-2.5">E-Posta</th>
+                </tr>
+              </thead>
+              <tbody id="grup0-ready-tbody" class="divide-y"></tbody>
+            </table>
           </div>
         </div>
       </section>
 
-      <section id="view-grup1" class="hidden grid md:grid-cols-2 gap-6">
-        <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
-          <h2 class="text-base font-semibold">Grup 1 (ISO Belgeli) - Tarihli Gönderim Planı</h2>
-          <p class="text-xs text-slate-500">Seçtiğiniz tarih ve saat geldiğinde sistem n8n Webhook'unu otomatik tetikler.</p>
-          <div>
-            <label class="block text-xs font-medium mb-1">Gönderim Tarihi ve Saati</label>
-            <input id="grup1-date" type="datetime-local" class="w-full border rounded-lg p-2 text-sm" />
+      <!-- TAB 5: GRUP 1 TARIHLI KAMPANYA -->
+      <section id="view-grup1" class="hidden space-y-6">
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
+            <h2 class="text-base font-semibold">Grup 1 (ISO Belgeli) - Tarihli Gönderim Planı</h2>
+            <p class="text-xs text-slate-500">
+              Değişkenler: <code>{{hitap}}</code>, <code>{{yetkili_kisi}}</code>, <code>{{yetkili_unvan}}</code>, <code>{{kisa_unvan}}</code>, <code>{{firma_unvani}}</code>, <code>{{sektor}}</code>
+            </p>
+            <div>
+              <label class="block text-xs font-medium mb-1">Gönderim Tarihi ve Saati</label>
+              <input id="grup1-date" type="datetime-local" class="w-full border rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Mail Konusu</label>
+              <input id="tpl1-subject" type="text" class="w-full border rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1">Mail İçeriği</label>
+              <textarea id="tpl1-body" rows="6" class="w-full border rounded-lg p-2 text-sm"></textarea>
+            </div>
+            <div class="flex gap-3">
+              <button onclick="saveAndPreview(1)" class="bg-slate-800 text-white text-xs px-4 py-2 rounded-lg">Şablonu Kaydet & Önizle</button>
+              <button onclick="launchCampaign(1)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">Tarihli Gönderimi Planla</button>
+            </div>
           </div>
-          <div>
-            <label class="block text-xs font-medium mb-1">Mail Konusu</label>
-            <input id="tpl1-subject" type="text" class="w-full border rounded-lg p-2 text-sm" />
-          </div>
-          <div>
-            <label class="block text-xs font-medium mb-1">Mail İçeriği</label>
-            <textarea id="tpl1-body" rows="6" class="w-full border rounded-lg p-2 text-sm"></textarea>
-          </div>
-          <div class="flex gap-3">
-            <button onclick="saveAndPreview(1)" class="bg-slate-800 text-white text-xs px-4 py-2 rounded-lg">Şablonu Kaydet & Önizle</button>
-            <button onclick="launchCampaign(1)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-lg">Tarihli Gönderimi Planla</button>
+          <div class="bg-white p-6 rounded-xl border shadow-sm">
+            <h3 class="text-sm font-semibold text-slate-600 mb-3">Canlı Önizleme (ISO Belgeli Firma & Yetkili Verisi)</h3>
+            <div id="preview-1" class="bg-slate-50 p-4 rounded-lg border text-sm space-y-2">
+              <p class="text-xs text-slate-400">Önizleme için "Şablonu Kaydet & Önizle" butonuna tıklayın.</p>
+            </div>
           </div>
         </div>
+
         <div class="bg-white p-6 rounded-xl border shadow-sm">
-          <h3 class="text-sm font-semibold text-slate-600 mb-3">Canlı Önizleme (ISO Belgeli Firma)</h3>
-          <div id="preview-1" class="bg-slate-50 p-4 rounded-lg border text-sm space-y-2">
-            <p class="text-xs text-slate-400">Önizleme için "Şablonu Kaydet & Önizle" butonuna tıklayın.</p>
+          <h3 class="text-sm font-semibold mb-3">Grup 1 (ISO Belgeli) - Gönderime Hazır Firmalar ve Yetkili Bilgileri</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-slate-600 uppercase">
+                <tr>
+                  <th class="p-2.5">Firma Ünvanı</th>
+                  <th class="p-2.5">Sektör</th>
+                  <th class="p-2.5">Yetkili Kişi</th>
+                  <th class="p-2.5">Yetkili Ünvanı</th>
+                  <th class="p-2.5">E-Posta</th>
+                </tr>
+              </thead>
+              <tbody id="grup1-ready-tbody" class="divide-y"></tbody>
+            </table>
           </div>
         </div>
       </section>
 
+      <!-- TAB 6: LOGLAR -->
       <section id="view-loglar" class="hidden bg-white p-6 rounded-xl border shadow-sm">
         <h2 class="text-base font-semibold mb-4">n8n Webhook Gönderim Logları</h2>
         <div class="overflow-x-auto">
@@ -164,9 +260,44 @@
     </main>
   </div>
 
+  <!-- Firma Detay Düzenleme Modalı -->
+  <div id="edit-modal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+      <h3 class="text-base font-bold text-slate-800" id="modal-firma-title">Firma Bilgilerini Düzenle</h3>
+      <input type="hidden" id="modal-company-id" />
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <div>
+          <label class="block font-medium mb-1">Yetkili Kişi (Ad Soyad)</label>
+          <input id="modal-kisi" type="text" placeholder="Örn: Ahmet Yılmaz" class="w-full border rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Yetkili Ünvanı</label>
+          <input id="modal-unvan" type="text" placeholder="Örn: Genel Müdür" class="w-full border rounded-lg p-2" />
+        </div>
+        <div class="col-span-2">
+          <label class="block font-medium mb-1">Sektör / Faaliyet Alanı</label>
+          <input id="modal-sektor" type="text" class="w-full border rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Web Sitesi</label>
+          <input id="modal-web" type="text" placeholder="https://..." class="w-full border rounded-lg p-2" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">E-Posta Adresi</label>
+          <input id="modal-email" type="email" placeholder="info@firma.com" class="w-full border rounded-lg p-2" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 text-xs rounded-lg border">İptal</button>
+        <button onclick="saveEnrichedDetails()" class="px-4 py-2 text-xs rounded-lg bg-indigo-600 text-white font-semibold">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const API = window.APP_CONFIG.API_URL;
     let templatesMap = {};
+    let explorerFilter = { label: 'Grup 0 (Hemen Mail)', params: 'durum_kodu=0', skip: 0, limit: 25, total: 0 };
 
     function showAlert(msg, isError = false) {
       const box = document.getElementById('alert-box');
@@ -193,23 +324,104 @@
       const res = await fetch(`${API}/api/dashboard/stats`);
       const s = await res.json();
       const cards = [
-        { label: 'Toplam Firma', val: s.toplam_firma, color: 'text-slate-800' },
-        { label: 'Grup 0 (Hemen Mail)', val: s.grup_0, color: 'text-emerald-600' },
-        { label: 'Grup 1 (ISO / Tarihli)', val: s.grup_1, color: 'text-indigo-600' },
-        { label: 'Mail Bulunan Hazır', val: s.mail_bulundu, color: 'text-blue-600' },
-        { label: 'Manuel Bekleyen', val: s.manuel_bekleyen, color: 'text-amber-600' },
-        { label: 'Hatalı / Boş Kod', val: s.hatali_kod, color: 'text-red-600' },
-        { label: 'Tarama Kuyruğunda', val: s.tarama_bekleyen, color: 'text-slate-600' },
-        { label: 'Planlanan Mail', val: s.planlanan_mail, color: 'text-purple-600' },
-        { label: 'Gönderilen Mail', val: s.gonderilen_mail, color: 'text-emerald-700' },
-        { label: 'Grup -1 (Hariç)', val: s.grup_eksi1, color: 'text-slate-400' },
+        { label: 'Toplam Firma', val: s.toplam_firma, color: 'text-slate-800', params: '' },
+        { label: 'Grup 0 (Hemen Mail)', val: s.grup_0, color: 'text-emerald-600', params: 'durum_kodu=0' },
+        { label: 'Grup 1 (ISO / Tarihli)', val: s.grup_1, color: 'text-indigo-600', params: 'durum_kodu=1' },
+        { label: 'Mail Bulunan Hazır', val: s.mail_bulundu, color: 'text-blue-600', params: 'mail_durumu=bulundu' },
+        { label: 'Manuel Bekleyen', val: s.manuel_bekleyen, color: 'text-amber-600', params: 'mail_durumu=bulunamadi' },
+        { label: 'Hatalı / Boş Kod', val: s.hatali_kod, color: 'text-red-600', params: 'durum_kodu=null' },
+        { label: 'Tarama Kuyruğunda', val: s.tarama_bekleyen, color: 'text-slate-600', params: 'mail_durumu=bekliyor' },
+        { label: 'Planlanan Mail', val: s.planlanan_mail, color: 'text-purple-600', params: '' },
+        { label: 'Gönderilen Mail', val: s.gonderilen_mail, color: 'text-emerald-700', params: '' },
+        { label: 'Grup -1 (Hariç)', val: s.grup_eksi1, color: 'text-slate-400', params: 'durum_kodu=-1' },
       ];
       document.getElementById('stats-cards').innerHTML = cards.map(c => `
-        <div class="bg-white p-4 rounded-xl border shadow-sm">
+        <div onclick="selectStatCard('${c.label}', '${c.params}')" class="cursor-pointer bg-white p-4 rounded-xl border hover:border-indigo-400 hover:shadow transition shadow-sm">
           <div class="text-xs text-slate-500">${c.label}</div>
           <div class="text-2xl font-bold mt-1 ${c.color}">${c.val}</div>
+          <div class="text-[11px] text-indigo-500 mt-1">Listeyi Gör →</div>
         </div>
       `).join('');
+    }
+
+    function selectStatCard(label, params) {
+      explorerFilter.label = label;
+      explorerFilter.params = params;
+      explorerFilter.skip = 0;
+      document.getElementById('explorer-title').textContent = `${label} - Firma Listesi`;
+      loadExplorer(0);
+    }
+
+    async function loadExplorer(newSkip) {
+      if (newSkip !== undefined) explorerFilter.skip = Math.max(0, newSkip);
+      const search = document.getElementById('explorer-search').value.trim();
+      let url = `${API}/api/companies?skip=${explorerFilter.skip}&limit=${explorerFilter.limit}`;
+      if (explorerFilter.params) url += `&${explorerFilter.params}`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
+
+      const res = await fetch(url);
+      const data = await res.json();
+      explorerFilter.total = data.total;
+
+      document.getElementById('explorer-page-info').textContent =
+        `Toplam ${data.total} kayıttan ${data.total ? explorerFilter.skip + 1 : 0} - ${Math.min(explorerFilter.skip + explorerFilter.limit, data.total)} arası gösteriliyor`;
+
+      document.getElementById('explorer-tbody').innerHTML = data.items.map(c => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-bold">${c.durum_kodu ?? 'Boş'}</td>
+          <td class="p-2.5 font-medium text-slate-800">${c.unvan}</td>
+          <td class="p-2.5 text-slate-600">${c.sektor_etiketi || '-'}</td>
+          <td class="p-2.5 font-medium text-indigo-700">${c.yetkili_kisi || '<span class="text-slate-400">Bulunamadı</span>'}</td>
+          <td class="p-2.5 text-slate-700">${c.yetkili_unvan || '-'}</td>
+          <td class="p-2.5">
+            ${c.web_sitesi ? `<a href="${c.web_sitesi}" target="_blank" class="text-indigo-600 underline block truncate max-w-[160px]">${c.web_sitesi}</a>` : ''}
+            <span class="font-mono text-emerald-700">${c.email || '-'}</span>
+          </td>
+          <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100">${c.mail_durumu}</span></td>
+          <td class="p-2.5">
+            <button onclick='openEditModal(${JSON.stringify(c).replace(/'/g, "&#39;")})' class="bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded text-xs">Düzenle</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" class="p-4 text-center text-slate-400">Kayıt bulunamadı.</td></tr>';
+    }
+
+    function changeExplorerPage(dir) {
+      const next = explorerFilter.skip + dir * explorerFilter.limit;
+      if (next >= 0 && next < explorerFilter.total) loadExplorer(next);
+    }
+
+    function openEditModal(c) {
+      document.getElementById('modal-company-id').value = c.id;
+      document.getElementById('modal-firma-title').textContent = c.unvan;
+      document.getElementById('modal-kisi').value = c.yetkili_kisi || '';
+      document.getElementById('modal-unvan').value = c.yetkili_unvan || '';
+      document.getElementById('modal-sektor').value = c.sektor_etiketi || '';
+      document.getElementById('modal-web').value = c.web_sitesi || '';
+      document.getElementById('modal-email').value = c.email || '';
+      document.getElementById('edit-modal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.add('hidden');
+    }
+
+    async function saveEnrichedDetails() {
+      const id = document.getElementById('modal-company-id').value;
+      const payload = {
+        yetkili_kisi: document.getElementById('modal-kisi').value,
+        yetkili_unvan: document.getElementById('modal-unvan').value,
+        sektor_etiketi: document.getElementById('modal-sektor').value,
+        web_sitesi: document.getElementById('modal-web').value,
+        email: document.getElementById('modal-email').value,
+      };
+      await fetch(`${API}/api/companies/${id}/enrich`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      closeEditModal();
+      showAlert('Firma ve yetkili bilgileri güncellendi.');
+      refreshAll();
     }
 
     async function uploadExcel() {
@@ -261,30 +473,51 @@
       document.getElementById('manuel-tbody').innerHTML = data.items.map(c => `
         <tr>
           <td class="p-3 font-bold">${c.durum_kodu}</td>
-          <td class="p-3">${c.unvan}</td>
           <td class="p-3">
-            <a href="https://www.google.com/search?q=${encodeURIComponent(c.unvan)}" target="_blank" class="text-indigo-600 underline text-xs">Google'da Ara</a>
+            <div>${c.unvan}</div>
+            <a href="https://www.google.com/search?q=${encodeURIComponent(c.unvan)}" target="_blank" class="text-indigo-600 underline">Google'da Ara</a>
           </td>
+          <td class="p-3">${c.sektor_etiketi || '-'}</td>
+          <td class="p-3"><input id="kisi-in-${c.id}" value="${c.yetkili_kisi || ''}" placeholder="Yetkili Adı" class="border rounded px-2 py-1 w-32" /></td>
+          <td class="p-3"><input id="unvan-in-${c.id}" value="${c.yetkili_unvan || ''}" placeholder="Genel Müdür" class="border rounded px-2 py-1 w-32" /></td>
+          <td class="p-3"><input id="email-in-${c.id}" type="email" placeholder="info@firma.com" class="border rounded px-2 py-1 w-44" /></td>
           <td class="p-3">
-            <input id="email-in-${c.id}" type="email" placeholder="info@firma.com" class="border rounded px-2 py-1 text-xs w-56" />
-          </td>
-          <td class="p-3">
-            <button onclick="saveManualEmail(${c.id})" class="bg-indigo-600 text-white px-3 py-1 rounded text-xs">Kaydet</button>
+            <button onclick="saveManualRow(${c.id})" class="bg-indigo-600 text-white px-3 py-1 rounded">Kaydet</button>
           </td>
         </tr>
-      `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Manuel giriş bekleyen firma yok.</td></tr>';
+      `).join('') || '<tr><td colspan="7" class="p-4 text-center text-slate-400">Manuel giriş bekleyen firma yok.</td></tr>';
     }
 
-    async function saveManualEmail(id) {
-      const val = document.getElementById(`email-in-${id}`).value;
-      if (!val || !val.includes('@')) return showAlert('Geçerli bir e-posta girin.', true);
-      await fetch(`${API}/api/companies/${id}/manual-email`, {
+    async function saveManualRow(id) {
+      const email = document.getElementById(`email-in-${id}`).value;
+      if (!email || !email.includes('@')) return showAlert('Geçerli bir e-posta girin.', true);
+      await fetch(`${API}/api/companies/${id}/enrich`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: val })
+        body: JSON.stringify({
+          email: email,
+          yetkili_kisi: document.getElementById(`kisi-in-${id}`).value,
+          yetkili_unvan: document.getElementById(`unvan-in-${id}`).value
+        })
       });
-      showAlert('E-posta adresi kaydedildi ve kampanya havuzuna eklendi.');
+      showAlert('Firma ve yetkili bilgileri kaydedildi.');
       refreshAll();
+    }
+
+    async function loadReadyLists() {
+      for (const grup of [0, 1]) {
+        const res = await fetch(`${API}/api/companies?durum_kodu=${grup}&limit=100`);
+        const data = await res.json();
+        document.getElementById(`grup${grup}-ready-tbody`).innerHTML = data.items.map(c => `
+          <tr>
+            <td class="p-2.5 font-medium">${c.unvan}</td>
+            <td class="p-2.5">${c.sektor_etiketi || '-'}</td>
+            <td class="p-2.5 text-indigo-700">${c.yetkili_kisi || '-'}</td>
+            <td class="p-2.5">${c.yetkili_unvan || '-'}</td>
+            <td class="p-2.5 font-mono">${c.email || '<span class="text-amber-600">Tarama Bekliyor / Yok</span>'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="5" class="p-4 text-center text-slate-400">Kayıt yok.</td></tr>';
+      }
     }
 
     async function loadTemplates() {
@@ -367,13 +600,15 @@
 
     async function triggerScraper() {
       await fetch(`${API}/api/scraper/trigger?limit=50`, { method: 'POST' });
-      showAlert('Arka planda 50 firma için web sitesi ve e-posta taraması başlatıldı.');
+      showAlert('Arka planda 50 firma için web sitesi, yetkili ünvanı ve e-posta taraması başlatıldı.');
     }
 
     function refreshAll() {
       loadStats();
+      loadExplorer();
       loadHatali();
       loadManuel();
+      loadReadyLists();
       loadLogs();
     }
 
@@ -382,3 +617,4 @@
   </script>
 </body>
 </html>
+

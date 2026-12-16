@@ -31,6 +31,7 @@ scheduler = AsyncIOScheduler()
 @app.on_event("startup")
 async def startup_event():
     scheduler.add_job(dispatch_due_campaigns, "interval", minutes=1, id="n8n_dispatcher")
+    scheduler.add_job(run_scraper_batch, "interval", minutes=1, args=[15], id="auto_scraper", max_instances=1)
     scheduler.start()
 
 @app.on_event("shutdown")
@@ -58,6 +59,35 @@ class N8nCallbackRequest(BaseModel):
     campaign_id: int
     status: str
     message: Optional[str] = None
+
+# 2. Firma detaylarını (Yetkili Kişi, Ünvan, Sektör, Mail, Web) panelden düzenlemek için endpoint:
+class EnrichCompanyRequest(BaseModel):
+    yetkili_kisi: Optional[str] = None
+    yetkili_unvan: Optional[str] = None
+    sektor_etiketi: Optional[str] = None
+    web_sitesi: Optional[str] = None
+    email: Optional[str] = None
+
+@app.patch("/api/companies/{company_id}/enrich")
+def enrich_company_details(company_id: int, req: EnrichCompanyRequest, db: Session = Depends(get_db)):
+    comp = db.query(Company).filter(Company.id == company_id).first()
+    if not comp:
+        raise HTTPException(status_code=404, detail="Firma bulunamadi.")
+    if req.yetkili_kisi is not None:
+        comp.yetkili_kisi = req.yetkili_kisi.strip() or None
+    if req.yetkili_unvan is not None:
+        comp.yetkili_unvan = req.yetkili_unvan.strip() or None
+    if req.sektor_etiketi is not None:
+        comp.sektor_etiketi = req.sektor_etiketi.strip() or None
+    if req.web_sitesi is not None:
+        comp.web_sitesi = req.web_sitesi.strip() or None
+    if req.email is not None:
+        clean_mail = req.email.strip()
+        comp.email = clean_mail or None
+        if clean_mail:
+            comp.mail_durumu = "manuel_eklendi"
+    db.commit()
+    return {"status": "ok", "id": company_id}
 
 @app.get("/api/dashboard/stats")
 def get_dashboard_stats(db: Session = Depends(get_db)):
