@@ -1,8 +1,8 @@
-CREATE DATABASE IF NOT EXISTS mail_otomasyon
+CREATE DATABASE IF NOT EXISTS ilkadim_belgelendirme
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_turkish_ci;
 
-USE mail_otomasyon;
+USE ilkadim_belgelendirme;
 
 CREATE TABLE IF NOT EXISTS upload_batches (
     id INT AUTO_INCREMENT PRIMARY KEY,
