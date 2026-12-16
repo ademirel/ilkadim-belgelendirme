@@ -1,8 +1,9 @@
 import re
 import asyncio
+import socket
 import httpx
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urljoin, urlparse, quote_plus
 from duckduckgo_search import DDGS
 from ..database import SessionLocal
 from ..models import Company
@@ -12,7 +13,8 @@ IGNORED_DOMAINS = {
     "facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com",
     "youtube.com", "wikipedia.org", "sikayetvar.com", "kariyer.net",
     "bulurum.com", "yellowpages.com.tr", "firma.rehberi", "ticaretsicil.gov.tr",
-    "tobb.org.tr", "findyello.com", "dnb.com", "kompass.com"
+    "tobb.org.tr", "findyello.com", "dnb.com", "kompass.com", "bing.com",
+    "microsoft.com", "google.com", "yandex.com.tr", "firmasec.com", "nerede360.com"
 }
 PRIORITY_PREFIXES = ("info@", "iletisim@", "contact@", "satis@", "kurumsal@", "merkez@", "destek@")
 
@@ -24,12 +26,9 @@ TITLES_LIST = [
     "İşletme Müdürü", "Proje Müdürü", "Teknik Müdür", "Makine Mühendisi"
 ]
 TITLES_REGEX = re.compile(r'(' + '|'.join(re.escape(t) for t in TITLES_LIST) + r')', re.IGNORECASE)
-
-# Hem "Ad Soyad" hem "AD SOYAD" hem de 3 kelimeli Türkçe isimleri yakalar
 NAME_LINE_REGEX = re.compile(
     r'^[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ]{1,15}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ]{1,15}){1,2}$'
 )
-
 STOP_WORDS = {
     "Hakkımızda", "İletişim", "Kurumsal", "Ana Sayfa", "Ürünler", "Hizmetler",
     "Projeler", "Referanslar", "Vizyonumuz", "Misyonumuz", "Kalite Politikası",
@@ -37,11 +36,10 @@ STOP_WORDS = {
 }
 
 def simplify_company_name(unvan: str) -> str:
-    """Uzun resmi ünvandan marka adını çıkarır (Örn: '3DP MAKİNA ARGE... LİMİTED ŞİRKETİ' -> '3DP MAKİNA')."""
     if not unvan:
         return ""
     cleaned = re.sub(
-        r'\b(SANAYİ|SAN\.?|TİCARET|TİC\.?|LİMİTED|LTD\.?|ANONİM|A\.Ş\.?|ŞİRKETİ|ŞTİ\.?|MÜHENDİSLİK|İNŞAAT|DANİŞMANLIK|DANIŞMANLIK|İTHALAT|İHRACAT|PAZARLAMA|ÜRETİM|İMALAT|VE)\b',
+        r'\b(SANAYİ|SAN\.?|TİCARET|TİC\.?|LİMİTED|LTD\.?|ANONİM|A\.Ş\.?|ŞİRKETİ|ŞTİ\.?|MÜHENDİSLİK|İNŞAAT|DANİŞMANLIK|DANIŞMANLIK|İTHALAT|İHRACAT|PAZARLAMA|ÜRETİM|İMALAT|VE|ŞUBESİ|MERKEZ)\b',
         ' ',
         unvan.upper()
     )
@@ -49,14 +47,16 @@ def simplify_company_name(unvan: str) -> str:
     return " ".join(words[:3]) if words else unvan[:30]
 
 def generate_candidate_domains(short_name: str) -> list[str]:
-    """Marka adından olası .com / .com.tr domain adayları üretir (Örn: 3dpmakina.com)."""
     tr_map = str.maketrans("ÇĞİÖŞÜçğıöşü ", "cgiosucgiosu-")
     slug_hyphen = re.sub(r'[^a-z0-9-]', '', short_name.lower().translate(tr_map)).strip('-')
     slug_compact = slug_hyphen.replace('-', '')
+    parts = [p for p in slug_hyphen.split('-') if len(p) >= 2]
+    slug_two = "".join(parts[:2]) if len(parts) >= 2 else ""
+
     candidates = []
-    for s in dict.fromkeys([slug_compact, slug_hyphen]):
+    for s in dict.fromkeys([slug_compact, slug_two, slug_hyphen]):
         if len(s) >= 3:
-            candidates.extend([f"https://{s}.com", f"https://{s}.com.tr"])
+            candidates.extend([f"https://{s}.com.tr", f"https://{s}.com", f"https://www.{s}.com.tr", f"https://www.{s}.com"])
     return candidates
 
 def extract_person_from_email(email: str) -> str | None:
@@ -72,7 +72,6 @@ def extract_person_from_email(email: str) -> str | None:
     return None
 
 def extract_person_and_title_from_soup(soup: BeautifulSoup) -> tuple[str | None, str | None]:
-    """HTML etiket bloklarını (kartlar, h2/h3/h4/p/span) satır satır tarayarak İsim + Ünvan eşleştirir."""
     lines = [line.strip() for line in soup.get_text("\n", strip=True).split("\n") if line.strip()]
     for i, line in enumerate(lines):
         if len(line) > 80:
@@ -80,23 +79,17 @@ def extract_person_and_title_from_soup(soup: BeautifulSoup) -> tuple[str | None,
         title_match = TITLES_REGEX.search(line)
         if title_match:
             found_title = title_match.group(1)
-            # 1) Aynı satırda isim var mı? (Örn: "Ahmet Yılmaz - Genel Müdür")
             cleaned_line = TITLES_REGEX.sub("", line).strip(" -–|:,/•")
             if NAME_LINE_REGEX.match(cleaned_line) and cleaned_line not in STOP_WORDS:
                 return cleaned_line.title(), found_title
-
-            # 2) Bir önceki satırda isim var mı? (Kart yapısı: Üstte İsim, Altta Ünvan)
             if i > 0:
                 prev_line = lines[i - 1].strip(" -–|:,/•")
                 if NAME_LINE_REGEX.match(prev_line) and prev_line not in STOP_WORDS:
                     return prev_line.title(), found_title
-
-            # 3) Bir sonraki satırda isim var mı? (Üstte Ünvan, Altta İsim)
             if i + 1 < len(lines):
                 next_line = lines[i + 1].strip(" -–|:,/•")
                 if NAME_LINE_REGEX.match(next_line) and next_line not in STOP_WORDS:
                     return next_line.title(), found_title
-
     return None, None
 
 def pick_best_email(emails: set[str], domain: str) -> str | None:
@@ -123,42 +116,62 @@ def pick_best_email(emails: set[str], domain: str) -> str | None:
             return e
     return clean[0]
 
-def search_web_ddg(full_name: str, short_name: str) -> tuple[str | None, str | None, str | None]:
-    """Önce kısa marka adı ile arar; tırnak içi katı aramaya takılmaz."""
-    site_url = None
-    person_name = None
-    person_title = None
-    queries = [f"{short_name} iletişim", f"{full_name}"]
+def search_web_ddg(short_name: str) -> str | None:
     try:
         with DDGS() as ddgs:
-            for q in queries:
-                if site_url:
-                    break
-                results = list(ddgs.text(q, region="tr-tr", max_results=6))
-                for r in results:
-                    href = r.get("href", "")
-                    parsed = urlparse(href)
-                    host = parsed.netloc.lower().replace("www.", "")
-                    if host and not any(ig in host for ig in IGNORED_DOMAINS):
-                        site_url = f"{parsed.scheme}://{parsed.netloc}"
-                        break
+            results = list(ddgs.text(f"{short_name} iletişim", region="tr-tr", max_results=5))
+            for r in results:
+                href = r.get("href", "")
+                parsed = urlparse(href)
+                host = parsed.netloc.lower().replace("www.", "")
+                if host and not any(ig in host for ig in IGNORED_DOMAINS):
+                    return f"{parsed.scheme}://{parsed.netloc}"
     except Exception:
         pass
-    return site_url, person_name, person_title
+    return None
 
-async def find_working_site(client: httpx.AsyncClient, full_name: str, short_name: str) -> str | None:
-    """Önce doğrudan domain adaylarını (.com / .com.tr) dener, yoksa DuckDuckGo'ya sorar."""
+async def search_web_bing_fallback(client: httpx.AsyncClient, short_name: str) -> str | None:
+    """DuckDuckGo bloklarsa Bing HTML araması üzerinden resmi web sitesini bulur."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+        "Accept-Language": "tr-TR,tr;q=0.9"
+    }
+    try:
+        url = f"https://www.bing.com/search?q={quote_plus(short_name + ' iletişim')}"
+        resp = await client.get(url, headers=headers, timeout=8.0)
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for a in soup.select("li.b_algo h2 a, a[href^='http']"):
+            href = a.get("href", "")
+            if not href.startswith("http"):
+                continue
+            parsed = urlparse(href)
+            host = parsed.netloc.lower().replace("www.", "")
+            if host and not any(ig in host for ig in IGNORED_DOMAINS):
+                return f"{parsed.scheme}://{parsed.netloc}"
+    except Exception:
+        pass
+    return None
+
+async def find_working_site(client: httpx.AsyncClient, short_name: str) -> str | None:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    # 1. Doğrudan domain tahmini (.com.tr / .com)
     for candidate in generate_candidate_domains(short_name):
+        host = urlparse(candidate).netloc
         try:
+            await asyncio.to_thread(socket.gethostbyname, host)
             r = await client.get(candidate, headers=headers, timeout=6.0)
-            if r.status_code < 400 and len(r.text) > 500:
+            if r.status_code < 400 and len(r.text) > 400:
                 return str(r.url).rstrip("/")
         except Exception:
             continue
 
-    ddg_site, _, _ = await asyncio.to_thread(search_web_ddg, full_name, short_name)
-    return ddg_site
+    # 2. DuckDuckGo
+    ddg_site = await asyncio.to_thread(search_web_ddg, short_name)
+    if ddg_site:
+        return ddg_site
+
+    # 3. Bing Yedek Arama
+    return await search_web_bing_fallback(client, short_name)
 
 async def scrape_site_details(client: httpx.AsyncClient, base_url: str) -> dict:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -168,7 +181,6 @@ async def scrape_site_details(client: httpx.AsyncClient, base_url: str) -> dict:
     person_title = None
     meta_desc = None
 
-    # Ana sayfa + standart Türkçe/İngilizce hakkımızda & iletişim yolları
     target_urls = [
         base_url,
         urljoin(base_url + "/", "hakkimizda"),
@@ -246,12 +258,12 @@ async def run_scraper_batch(limit: int = 15):
         async with httpx.AsyncClient(follow_redirects=True, verify=False) as client:
             for comp in companies:
                 short_name = simplify_company_name(comp.unvan)
-                site = comp.web_sitesi or await find_working_site(client, comp.unvan, short_name)
+                site = comp.web_sitesi or await find_working_site(client, short_name)
 
                 if not site:
                     comp.mail_durumu = "bulunamadi"
                     db.commit()
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(0.5)
                     continue
 
                 details = await scrape_site_details(client, site)
@@ -271,10 +283,9 @@ async def run_scraper_batch(limit: int = 15):
                     print(f"[SCRAPER] BULUNDU: {short_name} -> {details['email']} | {details['person']} ({details['title']})", flush=True)
                 else:
                     comp.mail_durumu = "bulunamadi"
-                    print(f"[SCRAPER] MAIL YOK: {short_name} ({site}) | Kisi: {details['person']}", flush=True)
+                    print(f"[SCRAPER] SITE VAR AMA MAIL YOK: {short_name} -> {site}", flush=True)
 
                 db.commit()
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(0.5)
     finally:
         db.close()
-
