@@ -1,0 +1,13 @@
+{
+  "name": "mail-otomasyon-panel",
+  "version": "1.0.0",
+  "description": "Musteri Yonetim Paneli (Node.js)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "dotenv": "^16.4.5"
+  }
+}

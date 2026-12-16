@@ -1,0 +1,65 @@
+{
+  "name": "Kurumsal Mail Otomasyonu - Webhook Sender",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mail-gonder",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Webhook Tetikleyici",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "fromEmail": "kurumsal@sirketiniz.com",
+        "toEmail": "={{$json[\"body\"][\"email\"]}}",
+        "subject": "={{$json[\"body\"][\"konu\"]}}",
+        "text": "={{$json[\"body\"][\"icerik\"]}}",
+        "options": {}
+      },
+      "name": "SMTP Mail Gonder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [500, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://SUNUCU_IP_ADRESI:8000/api/webhooks/n8n-status",
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "campaign_id",
+              "value": "={{$node[\"Webhook Tetikleyici\"].json[\"body\"][\"campaign_id\"]}}"
+            },
+            {
+              "name": "status",
+              "value": "gonderildi"
+            },
+            {
+              "name": "message",
+              "value": "n8n uzerinden basariyla iletildi"
+            }
+          ]
+        }
+      },
+      "name": "Backend Callback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [750, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Tetikleyici": {
+      "main": [[{"node": "SMTP Mail Gonder", "type": "main", "index": 0}]]
+    },
+    "SMTP Mail Gonder": {
+      "main": [[{"node": "Backend Callback", "type": "main", "index": 0}]]
+    }
+  }
+}
