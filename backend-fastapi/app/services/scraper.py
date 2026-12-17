@@ -9,13 +9,18 @@ from ..database import SessionLocal
 from ..models import Company
 
 EMAIL_REGEX = re.compile(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}')
+
+# Resmi web sitesi aramasında atlanacak sosyal medya / alakasız siteler
 IGNORED_DOMAINS = {
     "facebook.com", "instagram.com", "linkedin.com", "twitter.com", "x.com",
     "youtube.com", "wikipedia.org", "sikayetvar.com", "kariyer.net",
-    "bulurum.com", "yellowpages.com.tr", "firma.rehberi", "ticaretsicil.gov.tr",
-    "tobb.org.tr", "findyello.com", "dnb.com", "kompass.com", "bing.com",
-    "microsoft.com", "google.com", "yandex.com.tr", "firmasec.com", "nerede360.com"
+    "ticaretsicil.gov.tr", "tobb.org.tr", "bing.com", "microsoft.com",
+    "google.com", "yandex.com.tr"
 }
+
+# Resmi site yoksa yedek olarak kullanılabilecek kurumsal rehber siteleri
+DIRECTORY_DOMAINS = {"bulurum.com", "firmasec.com", "nerede360.com", "yellowpages.com.tr"}
+
 PRIORITY_PREFIXES = ("info@", "iletisim@", "contact@", "satis@", "kurumsal@", "merkez@", "destek@")
 
 TITLES_LIST = [
@@ -26,13 +31,19 @@ TITLES_LIST = [
     "İşletme Müdürü", "Proje Müdürü", "Teknik Müdür", "Makine Mühendisi"
 ]
 TITLES_REGEX = re.compile(r'(' + '|'.join(re.escape(t) for t in TITLES_LIST) + r')', re.IGNORECASE)
+
 NAME_LINE_REGEX = re.compile(
     r'^[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ]{1,15}(?:\s+[A-ZÇĞİÖŞÜ][a-zçğıöşüA-ZÇĞİÖŞÜ]{1,15}){1,2}$'
 )
+
+# Menü ve başlık ifadelerini kişi adı olarak yakalamayı önleyen genişletilmiş kara liste
 STOP_WORDS = {
-    "Hakkımızda", "İletişim", "Kurumsal", "Ana Sayfa", "Ürünler", "Hizmetler",
-    "Projeler", "Referanslar", "Vizyonumuz", "Misyonumuz", "Kalite Politikası",
-    "İnsan Kaynakları", "Kariyer", "Blog", "Haberler", "Gizlilik Politikası"
+    "Hakkımızda", "İletişim", "Kurumsal", "Ana Sayfa", "Ürünler", "Ürünlerimiz",
+    "Hizmetler", "Hizmetlerimiz", "Projeler", "Projelerimiz", "Tamamlanan Projeler",
+    "Devam Eden Projeler", "Referanslar", "Referanslarımız", "Vizyonumuz", "Misyonumuz",
+    "Kalite Politikası", "İnsan Kaynakları", "Kariyer", "Blog", "Haberler",
+    "Gizlilik Politikası", "İletişim Bilgileri", "Bize Ulaşın", "Teklif Al",
+    "Daha Fazla", "Devamını Oku", "Tüm Ürünler", "Sosyal Medya"
 }
 
 def simplify_company_name(unvan: str) -> str:
@@ -56,8 +67,23 @@ def generate_candidate_domains(short_name: str) -> list[str]:
     candidates = []
     for s in dict.fromkeys([slug_compact, slug_two, slug_hyphen]):
         if len(s) >= 3:
-            candidates.extend([f"https://{s}.com.tr", f"https://{s}.com", f"https://www.{s}.com.tr", f"https://www.{s}.com"])
+            candidates.extend([
+                f"https://{s}.com.tr",
+                f"https://{s}.com",
+                f"https://www.{s}.com.tr",
+                f"https://www.{s}.com"
+            ])
     return candidates
+
+def is_valid_person_name(name: str) -> bool:
+    if not name:
+        return False
+    n_clean = name.strip(" -–|:,/•")
+    if n_clean in STOP_WORDS or n_clean.title() in STOP_WORDS:
+        return False
+    if any(bad in n_clean.lower() for bad in ("proje", "ürün", "hizmet", "iletişim", "kurumsal", "politik", "referans")):
+        return False
+    return bool(NAME_LINE_REGEX.match(n_clean))
 
 def extract_person_from_email(email: str) -> str | None:
     if not email or "@" not in email:
@@ -80,16 +106,12 @@ def extract_person_and_title_from_soup(soup: BeautifulSoup) -> tuple[str | None,
         if title_match:
             found_title = title_match.group(1)
             cleaned_line = TITLES_REGEX.sub("", line).strip(" -–|:,/•")
-            if NAME_LINE_REGEX.match(cleaned_line) and cleaned_line not in STOP_WORDS:
+            if is_valid_person_name(cleaned_line):
                 return cleaned_line.title(), found_title
-            if i > 0:
-                prev_line = lines[i - 1].strip(" -–|:,/•")
-                if NAME_LINE_REGEX.match(prev_line) and prev_line not in STOP_WORDS:
-                    return prev_line.title(), found_title
-            if i + 1 < len(lines):
-                next_line = lines[i + 1].strip(" -–|:,/•")
-                if NAME_LINE_REGEX.match(next_line) and next_line not in STOP_WORDS:
-                    return next_line.title(), found_title
+            if i > 0 and is_valid_person_name(lines[i - 1]):
+                return lines[i - 1].strip(" -–|:,/•").title(), found_title
+            if i + 1 < len(lines) and is_valid_person_name(lines[i + 1]):
+                return lines[i + 1].strip(" -–|:,/•").title(), found_title
     return None, None
 
 def pick_best_email(emails: set[str], domain: str) -> str | None:
@@ -98,7 +120,7 @@ def pick_best_email(emails: set[str], domain: str) -> str | None:
         e_low = e.lower().strip()
         if any(e_low.endswith(ext) for ext in (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".js", ".css")):
             continue
-        if any(bad in e_low for bad in ("example.com", "sentry", "wixpress", "domain.com", "email.com")):
+        if any(bad in e_low for bad in ("example.com", "sentry", "wixpress", "domain.com", "email.com", "bulurum.com", "firmasec.com")):
             continue
         clean.append(e_low)
     if not clean:
@@ -116,22 +138,31 @@ def pick_best_email(emails: set[str], domain: str) -> str | None:
             return e
     return clean[0]
 
-def search_web_ddg(short_name: str) -> str | None:
+def search_web_ddg(short_name: str) -> tuple[str | None, str | None]:
+    """(resmi_site_url, yedek_dizin_url) döndürür."""
+    official_url = None
+    directory_url = None
     try:
         with DDGS() as ddgs:
-            results = list(ddgs.text(f"{short_name} iletişim", region="tr-tr", max_results=5))
+            results = list(ddgs.text(f"{short_name} iletişim", region="tr-tr", max_results=6))
             for r in results:
                 href = r.get("href", "")
                 parsed = urlparse(href)
                 host = parsed.netloc.lower().replace("www.", "")
-                if host and not any(ig in host for ig in IGNORED_DOMAINS):
-                    return f"{parsed.scheme}://{parsed.netloc}"
+                if not host or any(ig in host for ig in IGNORED_DOMAINS):
+                    continue
+                if any(d in host for d in DIRECTORY_DOMAINS):
+                    if not directory_url:
+                        directory_url = href
+                elif not official_url:
+                    official_url = f"{parsed.scheme}://{parsed.netloc}"
     except Exception:
         pass
-    return None
+    return official_url, directory_url
 
-async def search_web_bing_fallback(client: httpx.AsyncClient, short_name: str) -> str | None:
-    """DuckDuckGo bloklarsa Bing HTML araması üzerinden resmi web sitesini bulur."""
+async def search_web_bing_fallback(client: httpx.AsyncClient, short_name: str) -> tuple[str | None, str | None]:
+    official_url = None
+    directory_url = None
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
         "Accept-Language": "tr-TR,tr;q=0.9"
@@ -146,32 +177,35 @@ async def search_web_bing_fallback(client: httpx.AsyncClient, short_name: str) -
                 continue
             parsed = urlparse(href)
             host = parsed.netloc.lower().replace("www.", "")
-            if host and not any(ig in host for ig in IGNORED_DOMAINS):
-                return f"{parsed.scheme}://{parsed.netloc}"
+            if not host or any(ig in host for ig in IGNORED_DOMAINS):
+                continue
+            if any(d in host for d in DIRECTORY_DOMAINS):
+                if not directory_url:
+                    directory_url = href
+            elif not official_url:
+                official_url = f"{parsed.scheme}://{parsed.netloc}"
     except Exception:
         pass
-    return None
+    return official_url, directory_url
 
-async def find_working_site(client: httpx.AsyncClient, short_name: str) -> str | None:
+async def find_working_site(client: httpx.AsyncClient, short_name: str) -> tuple[str | None, str | None]:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
-    # 1. Doğrudan domain tahmini (.com.tr / .com)
     for candidate in generate_candidate_domains(short_name):
         host = urlparse(candidate).netloc
         try:
             await asyncio.to_thread(socket.gethostbyname, host)
             r = await client.get(candidate, headers=headers, timeout=6.0)
             if r.status_code < 400 and len(r.text) > 400:
-                return str(r.url).rstrip("/")
+                return str(r.url).rstrip("/"), None
         except Exception:
             continue
 
-    # 2. DuckDuckGo
-    ddg_site = await asyncio.to_thread(search_web_ddg, short_name)
-    if ddg_site:
-        return ddg_site
+    ddg_official, ddg_dir = await asyncio.to_thread(search_web_ddg, short_name)
+    if ddg_official:
+        return ddg_official, ddg_dir
 
-    # 3. Bing Yedek Arama
-    return await search_web_bing_fallback(client, short_name)
+    bing_official, bing_dir = await search_web_bing_fallback(client, short_name)
+    return bing_official, (ddg_dir or bing_dir)
 
 async def scrape_site_details(client: httpx.AsyncClient, base_url: str) -> dict:
     headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
@@ -258,16 +292,21 @@ async def run_scraper_batch(limit: int = 15):
         async with httpx.AsyncClient(follow_redirects=True, verify=False) as client:
             for comp in companies:
                 short_name = simplify_company_name(comp.unvan)
-                site = comp.web_sitesi or await find_working_site(client, short_name)
+                if comp.web_sitesi:
+                    site, dir_url = comp.web_sitesi, None
+                else:
+                    site, dir_url = await find_working_site(client, short_name)
 
-                if not site:
+                target = site or dir_url
+                if not target:
                     comp.mail_durumu = "bulunamadi"
                     db.commit()
                     await asyncio.sleep(0.5)
                     continue
 
-                details = await scrape_site_details(client, site)
-                comp.web_sitesi = details["url"]
+                details = await scrape_site_details(client, target)
+                if site:
+                    comp.web_sitesi = details["url"]
                 if details["person"]:
                     comp.yetkili_kisi = details["person"]
                 if details["title"]:
@@ -283,7 +322,7 @@ async def run_scraper_batch(limit: int = 15):
                     print(f"[SCRAPER] BULUNDU: {short_name} -> {details['email']} | {details['person']} ({details['title']})", flush=True)
                 else:
                     comp.mail_durumu = "bulunamadi"
-                    print(f"[SCRAPER] SITE VAR AMA MAIL YOK: {short_name} -> {site}", flush=True)
+                    print(f"[SCRAPER] SITE VAR AMA MAIL YOK: {short_name} -> {target}", flush=True)
 
                 db.commit()
                 await asyncio.sleep(0.5)
