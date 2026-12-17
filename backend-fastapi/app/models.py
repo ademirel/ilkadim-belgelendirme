@@ -40,7 +40,7 @@ class EmailTemplate(Base):
     icerik_sablonu = Column(Text, nullable=False)
 
 class CampaignLog(Base):
-    __tablename__ = "campaign_logs"
+    __tablename__ = "email_campaigns"
 
     id = Column(Integer, primary_key=True, index=True)
     company_id = Column(Integer, ForeignKey("companies.id"), nullable=False)
