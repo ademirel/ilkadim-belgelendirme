@@ -12,7 +12,7 @@
     <header class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4 shadow">
       <div>
         <h1 class="text-lg font-bold tracking-tight">Kurumsal Mail Otomasyon Paneli</h1>
-        <p class="text-xs text-slate-400">Excel Veri Ayrıştırma • Yetkili & E-Posta Kazıma • n8n Webhook Yönetimi</p>
+        <p class="text-xs text-slate-400">Çoklu Excel Yönetimi • Çift Kayıt Tespiti • Yetkili & E-Posta Kazıma • n8n Webhook</p>
       </div>
       <div class="flex items-center gap-3">
         <button onclick="triggerScraper()" class="bg-indigo-600 hover:bg-indigo-500 text-xs font-medium px-3 py-2 rounded">
@@ -25,7 +25,7 @@
     </header>
 
     <nav class="bg-white border-b px-6 flex gap-6 text-sm font-medium overflow-x-auto">
-      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap">1. Genel Bakış & Firma Listesi</button>
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="py-3 border-b-2 border-indigo-600 text-indigo-600 whitespace-nowrap">1. Excel Dosyaları & Genel Bakış</button>
       <button onclick="switchTab('hatali')" id="tab-hatali" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">2. Hatalı/Belirsiz Kodlar</button>
       <button onclick="switchTab('manuel')" id="tab-manuel" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">3. Manuel Mail & Yetkili Ekle</button>
       <button onclick="switchTab('grup0')" id="tab-grup0" class="py-3 border-b-2 border-transparent text-slate-500 hover:text-slate-800 whitespace-nowrap">4. Tanıtım Kampanyası (0)</button>
@@ -36,19 +36,40 @@
     <main class="flex-1 max-w-7xl w-full mx-auto p-6">
       <div id="alert-box" class="hidden mb-4 p-4 rounded-lg text-sm font-medium"></div>
 
-      <!-- TAB 1: DASHBOARD & DETAY FİRMA GÖRSELLEŞTİRME -->
+      <!-- TAB 1: DASHBOARD & EXCEL YÖNETİMİ -->
       <section id="view-dashboard" class="space-y-6">
-        <div class="flex items-center justify-between">
-          <p class="text-xs text-slate-500">Detaylarını görmek ve düzenlemek istediğiniz kartın üzerine tıklayın:</p>
+
+        <!-- Yüklenen Excel Dosyaları Listesi -->
+        <div class="bg-white p-5 rounded-xl border shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-800">Yüklenen Excel Dosyaları</h2>
+              <p class="text-xs text-slate-500">Verilerini görüntülemek istediğiniz Excel dosyasına tıklayın:</p>
+            </div>
+            <button onclick="selectUpload(null, 'Tüm Yüklemeler')" id="btn-all-uploads" class="text-xs px-3 py-1.5 rounded-lg border font-medium bg-indigo-50 text-indigo-700 border-indigo-200">
+              Tümünü Göster
+            </button>
+          </div>
+          <div id="uploads-list" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <p class="text-xs text-slate-400">Excel listesi yükleniyor...</p>
+          </div>
         </div>
-        <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="stats-cards"></div>
+
+        <!-- Seçili Excel'in İstatistik Kartları -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span id="active-upload-badge" class="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200">Aktif Görünüm: Tüm Yüklemeler</span>
+            <p class="text-xs text-slate-500">Detay listesi için kartlara tıklayın:</p>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-5 gap-4" id="stats-cards"></div>
+        </div>
 
         <!-- Seçili Kartın Detay Tablosu -->
         <div class="bg-white p-6 rounded-xl border shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
             <div>
               <h2 id="explorer-title" class="text-base font-semibold text-slate-800">Grup 0 (Hemen Mail) - Firma Listesi</h2>
-              <p id="explorer-subtitle" class="text-xs text-slate-500">Çekilen sektör, yetkili kişi/ünvan ve iletişim bilgileri</p>
+              <p id="explorer-subtitle" class="text-xs text-slate-500">Çekilen sektör, yetkili kişi/ünvan ve iletişim bilgileri (Çift kayıtlar sarı renkle işaretlenir)</p>
             </div>
             <div class="flex items-center gap-2">
               <input id="explorer-search" type="text" placeholder="Firma adı ara..." onkeyup="if(event.key==='Enter') loadExplorer(0)" class="border rounded-lg px-3 py-1.5 text-xs w-56" />
@@ -83,10 +104,10 @@
           </div>
         </div>
 
-        <!-- Excel Yükleme Alanı -->
+        <!-- Yeni Excel Yükleme Alanı -->
         <div class="bg-white p-6 rounded-xl border shadow-sm">
           <h2 class="text-base font-semibold mb-2">Yeni Excel Dosyası Yükle (.xlsx)</h2>
-          <p class="text-xs text-slate-500 mb-4">Çoklu sayfa yapısı otomatik okunur. 0 (Hemen), 1 (Tarihli/ISO) ve -1 (Hariç) kodları ayrıştırılır.</p>
+          <p class="text-xs text-slate-500 mb-4">Her yüklenen Excel ayrı bir havuz olarak kaydedilir, önceki verilerinizle çakışmaz. Çift kayıtlar otomatik işaretlenir.</p>
           <div class="flex flex-wrap items-center gap-4">
             <input type="file" id="excel-file" accept=".xlsx,.xls" class="text-sm file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
             <button onclick="uploadExcel()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-5 py-2 rounded-lg">
@@ -117,7 +138,7 @@
 
       <!-- TAB 3: MANUEL MAIL & YETKİLİ EKLE -->
       <section id="view-manuel" class="hidden bg-white p-6 rounded-xl border shadow-sm">
-        <h2 class="text-base font-semibold mb-1">E-Posta Adresi Bulunamayan Firmalar (Grup 0 ve 1)</h2>
+        <h2 class="text-base font-semibold mb-1">E-Posta Adresi Bulunamayan Firmalar</h2>
         <p class="text-xs text-slate-500 mb-4">Otomatik taramada mail bulunamayan firmalara E-Posta, Yetkili Kişi ve Ünvan bilgisi girerek kampanya havuzuna ekleyin.</p>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
@@ -297,6 +318,7 @@
   <script>
     const API = window.APP_CONFIG.API_URL;
     let templatesMap = {};
+    let selectedUploadId = null;
     let explorerFilter = { label: 'Grup 0 (Hemen Mail)', params: 'durum_kodu=0', skip: 0, limit: 25, total: 0 };
 
     function showAlert(msg, isError = false) {
@@ -320,8 +342,53 @@
       active.classList.remove('border-transparent', 'text-slate-500');
     }
 
+    function formatDate(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      return d.toLocaleString('tr-TR', { dateStyle: 'short', timeStyle: 'short' });
+    }
+
+    async function loadUploads() {
+      try {
+        const res = await fetch(`${API}/api/uploads`);
+        if (!res.ok) return;
+        const uploads = await res.json();
+        const container = document.getElementById('uploads-list');
+        if (!uploads.length) {
+          container.innerHTML = '<p class="text-xs text-slate-400">Henüz yüklenmiş Excel dosyası yok.</p>';
+          return;
+        }
+        container.innerHTML = uploads.map(u => {
+          const isActive = selectedUploadId === u.id;
+          return `
+            <div onclick="selectUpload(${u.id}, '${u.filename.replace(/'/g, "\\'")}')"
+                 class="cursor-pointer p-3 rounded-lg border transition ${isActive ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-500' : 'border-slate-200 hover:border-indigo-400 bg-white'}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="text-xs font-bold text-slate-800 truncate">${u.filename}</div>
+                <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">#${u.id}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-1">
+                📅 ${formatDate(u.uploaded_at)} • <strong>${u.total_rows}</strong> kayıt
+                ${u.duplicate_count > 0 ? `• <span class="text-amber-700 font-semibold">${u.duplicate_count} çift</span>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function selectUpload(id, name) {
+      selectedUploadId = id;
+      document.getElementById('active-upload-badge').textContent = `Aktif Görünüm: ${name}`;
+      explorerFilter.skip = 0;
+      refreshAll();
+    }
+
     async function loadStats() {
-      const res = await fetch(`${API}/api/dashboard/stats`);
+      const q = selectedUploadId ? `?upload_id=${selectedUploadId}` : '';
+      const res = await fetch(`${API}/api/dashboard/stats${q}`);
       const s = await res.json();
       const cards = [
         { label: 'Toplam Firma', val: s.toplam_firma, color: 'text-slate-800', params: '' },
@@ -356,6 +423,7 @@
       if (newSkip !== undefined) explorerFilter.skip = Math.max(0, newSkip);
       const search = document.getElementById('explorer-search').value.trim();
       let url = `${API}/api/companies?skip=${explorerFilter.skip}&limit=${explorerFilter.limit}`;
+      if (selectedUploadId) url += `&upload_id=${selectedUploadId}`;
       if (explorerFilter.params) url += `&${explorerFilter.params}`;
       if (search) url += `&search=${encodeURIComponent(search)}`;
 
@@ -366,23 +434,27 @@
       document.getElementById('explorer-page-info').textContent =
         `Toplam ${data.total} kayıttan ${data.total ? explorerFilter.skip + 1 : 0} - ${Math.min(explorerFilter.skip + explorerFilter.limit, data.total)} arası gösteriliyor`;
 
-      document.getElementById('explorer-tbody').innerHTML = data.items.map(c => `
-        <tr class="hover:bg-slate-50">
-          <td class="p-2.5 font-bold">${c.durum_kodu ?? 'Boş'}</td>
-          <td class="p-2.5 font-medium text-slate-800">${c.unvan}</td>
-          <td class="p-2.5 text-slate-600">${c.sektor_etiketi || '-'}</td>
-          <td class="p-2.5 font-medium text-indigo-700">${c.yetkili_kisi || '<span class="text-slate-400">Bulunamadı</span>'}</td>
-          <td class="p-2.5 text-slate-700">${c.yetkili_unvan || '-'}</td>
-          <td class="p-2.5">
-            ${c.web_sitesi ? `<a href="${c.web_sitesi}" target="_blank" class="text-indigo-600 underline block truncate max-w-[160px]">${c.web_sitesi}</a>` : ''}
-            <span class="font-mono text-emerald-700">${c.email || '-'}</span>
-          </td>
-          <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100">${c.mail_durumu}</span></td>
-          <td class="p-2.5">
-            <button onclick='openEditModal(${JSON.stringify(c).replace(/'/g, "&#39;")})' class="bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded text-xs">Düzenle</button>
-          </td>
-        </tr>
-      `).join('') || '<tr><td colspan="8" class="p-4 text-center text-slate-400">Kayıt bulunamadı.</td></tr>';
+      document.getElementById('explorer-tbody').innerHTML = data.items.map(c => {
+        const dupRowClass = c.is_duplicate ? 'bg-amber-50 hover:bg-amber-100' : 'hover:bg-slate-50';
+        const dupBadge = c.is_duplicate ? '<span class="ml-2 inline-block px-1.5 py-0.5 text-[10px] font-semibold bg-amber-200 text-amber-900 rounded">Çift Kayıt</span>' : '';
+        return `
+          <tr class="${dupRowClass}">
+            <td class="p-2.5 font-bold">${c.durum_kodu ?? 'Boş'}</td>
+            <td class="p-2.5 font-medium text-slate-800">${c.unvan}${dupBadge}</td>
+            <td class="p-2.5 text-slate-600">${c.sektor_etiketi || '-'}</td>
+            <td class="p-2.5 font-medium text-indigo-700">${c.yetkili_kisi || '<span class="text-slate-400">Bulunamadı</span>'}</td>
+            <td class="p-2.5 text-slate-700">${c.yetkili_unvan || '-'}</td>
+            <td class="p-2.5">
+              ${c.web_sitesi ? `<a href="${c.web_sitesi}" target="_blank" class="text-indigo-600 underline block truncate max-w-[160px]">${c.web_sitesi}</a>` : ''}
+              <span class="font-mono text-emerald-700">${c.email || '-'}</span>
+            </td>
+            <td class="p-2.5"><span class="px-2 py-0.5 rounded bg-slate-100">${c.mail_durumu}</span></td>
+            <td class="p-2.5">
+              <button onclick='openEditModal(${JSON.stringify(c).replace(/'/g, "&#39;")})' class="bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded text-xs">Düzenle</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="8" class="p-4 text-center text-slate-400">Kayıt bulunamadı.</td></tr>';
     }
 
     function changeExplorerPage(dir) {
@@ -433,7 +505,8 @@
       const res = await fetch(`${API}/api/excel/upload`, { method: 'POST', body: fd });
       const data = await res.json();
       if (res.ok) {
-        showAlert(`Yüklendi! Yeni: ${data.eklenen}, Güncellenen: ${data.guncellenen}, Hatalı Kod: ${data.stats.hatali}`);
+        showAlert(`Yüklendi! Yeni: ${data.eklenen}, Hatalı Kod: ${data.stats?.hatali ?? 0}`);
+        fileInput.value = '';
         refreshAll();
       } else {
         showAlert(data.detail || 'Yükleme hatası', true);
@@ -441,12 +514,13 @@
     }
 
     async function loadHatali() {
-      const res = await fetch(`${API}/api/companies?durum_kodu=null&limit=100`);
+      const uq = selectedUploadId ? `&upload_id=${selectedUploadId}` : '';
+      const res = await fetch(`${API}/api/companies?durum_kodu=null&limit=100${uq}`);
       const data = await res.json();
       document.getElementById('hatali-tbody').innerHTML = data.items.map(c => `
-        <tr>
-          <td class="p-3 font-mono text-xs">${c.ticaret_sicil_no}</td>
-          <td class="p-3">${c.unvan}</td>
+        <tr class="${c.is_duplicate ? 'bg-amber-50' : ''}">
+          <td class="p-3 font-mono text-xs">${c.ticaret_sicil_no || '-'}</td>
+          <td class="p-3">${c.unvan}${c.is_duplicate ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] bg-amber-200 text-amber-900 rounded">Çift Kayıt</span>' : ''}</td>
           <td class="p-3 text-red-600 font-semibold">${c.ham_durum_degeri || 'Boş'}</td>
           <td class="p-3 flex gap-2">
             <button onclick="fixCode(${c.id}, 0)" class="bg-emerald-100 text-emerald-800 px-2 py-1 rounded text-xs font-medium">0 Yap</button>
@@ -468,13 +542,14 @@
     }
 
     async function loadManuel() {
-      const res = await fetch(`${API}/api/companies?mail_durumu=bulunamadi&limit=100`);
+      const uq = selectedUploadId ? `&upload_id=${selectedUploadId}` : '';
+      const res = await fetch(`${API}/api/companies?mail_durumu=bulunamadi&limit=100${uq}`);
       const data = await res.json();
       document.getElementById('manuel-tbody').innerHTML = data.items.map(c => `
-        <tr>
-          <td class="p-3 font-bold">${c.durum_kodu}</td>
+        <tr class="${c.is_duplicate ? 'bg-amber-50' : ''}">
+          <td class="p-3 font-bold">${c.durum_kodu ?? 'Boş'}</td>
           <td class="p-3">
-            <div>${c.unvan}</div>
+            <div>${c.unvan}${c.is_duplicate ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] bg-amber-200 text-amber-900 rounded">Çift Kayıt</span>' : ''}</div>
             <a href="https://www.google.com/search?q=${encodeURIComponent(c.unvan)}" target="_blank" class="text-indigo-600 underline">Google'da Ara</a>
           </td>
           <td class="p-3">${c.sektor_etiketi || '-'}</td>
@@ -505,12 +580,13 @@
     }
 
     async function loadReadyLists() {
+      const uq = selectedUploadId ? `&upload_id=${selectedUploadId}` : '';
       for (const grup of [0, 1]) {
-        const res = await fetch(`${API}/api/companies?durum_kodu=${grup}&limit=100`);
+        const res = await fetch(`${API}/api/companies?durum_kodu=${grup}&limit=100${uq}`);
         const data = await res.json();
         document.getElementById(`grup${grup}-ready-tbody`).innerHTML = data.items.map(c => `
-          <tr>
-            <td class="p-2.5 font-medium">${c.unvan}</td>
+          <tr class="${c.is_duplicate ? 'bg-amber-50' : ''}">
+            <td class="p-2.5 font-medium">${c.unvan}${c.is_duplicate ? ' <span class="ml-1 px-1.5 py-0.5 text-[10px] bg-amber-200 text-amber-900 rounded">Çift Kayıt</span>' : ''}</td>
             <td class="p-2.5">${c.sektor_etiketi || '-'}</td>
             <td class="p-2.5 text-indigo-700">${c.yetkili_kisi || '-'}</td>
             <td class="p-2.5">${c.yetkili_unvan || '-'}</td>
@@ -604,6 +680,7 @@
     }
 
     function refreshAll() {
+      loadUploads();
       loadStats();
       loadExplorer();
       loadHatali();
@@ -617,4 +694,3 @@
   </script>
 </body>
 </html>
-

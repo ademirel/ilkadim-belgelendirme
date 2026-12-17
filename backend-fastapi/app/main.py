@@ -68,6 +68,33 @@ class EnrichCompanyRequest(BaseModel):
     web_sitesi: Optional[str] = None
     email: Optional[str] = None
 
+import re
+from .models import Company, EmailTemplate, CampaignLog, ExcelUpload
+
+def normalize_title(text: str) -> str:
+    if not text:
+        return ""
+    t = text.upper().strip()
+    t = re.sub(r'\s+', ' ', t)
+    return t
+
+@app.get("/api/uploads")
+def list_excel_uploads(db: Session = Depends(get_db)):
+    uploads = db.query(ExcelUpload).order_by(ExcelUpload.id.desc()).all()
+    result = []
+    for u in uploads:
+        count = db.query(Company).filter(Company.upload_id == u.id).count()
+        dup_count = db.query(Company).filter(Company.upload_id == u.id, Company.is_duplicate == True).count()
+        result.append({
+            "id": u.id,
+            "filename": u.filename,
+            "total_rows": count,
+            "duplicate_count": dup_count,
+            "uploaded_at": u.uploaded_at.isoformat() if u.uploaded_at else None
+        })
+    return result
+
+
 @app.patch("/api/companies/{company_id}/enrich")
 def enrich_company_details(company_id: int, req: EnrichCompanyRequest, db: Session = Depends(get_db)):
     comp = db.query(Company).filter(Company.id == company_id).first()
@@ -101,6 +128,8 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
     tarama_bekleyen = db.query(Company).filter(Company.durum_kodu.in_([0, 1]), Company.mail_durumu == "bekliyor").count()
     gonderilen = db.query(EmailCampaign).filter(EmailCampaign.durum == "gonderildi").count()
     planlanan = db.query(EmailCampaign).filter(EmailCampaign.durum.in_(["planlandi", "kuyrukta"])).count()
+    if upload_id is not None:
+        query = query.filter(Company.upload_id == upload_id)
 
     return {
         "toplam_firma": total,
@@ -117,6 +146,16 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
 
 @app.post("/api/excel/upload")
 async def upload_excel(background_tasks: BackgroundTasks, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    norm_u = normalize_title(unvan)
+    is_dup = False
+    if (sicil_no and sicil_no in seen_sicil) or (norm_u and norm_u in seen_unvan):
+        is_dup = True
+    else:
+        if sicil_no:
+            seen_sicil.add(sicil_no)
+        if norm_u:
+            seen_unvan.add(norm_u)
+
     if not file.filename.endswith((".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Lutfen gecerli bir Excel (.xlsx) dosyasi yukleyin.")
 
@@ -186,6 +225,9 @@ def list_companies(
         q = q.filter(Company.mail_durumu == mail_durumu)
     if search:
         q = q.filter(Company.unvan.ilike(f"%{search}%"))
+
+    if upload_id is not None:
+        query = query.filter(Company.upload_id == upload_id)
 
     total = q.count()
     items = q.order_by(Company.id.desc()).offset(skip).limit(limit).all()

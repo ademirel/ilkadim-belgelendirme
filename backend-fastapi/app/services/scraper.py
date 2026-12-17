@@ -250,7 +250,7 @@ async def run_scraper_batch(limit: int = 15):
     try:
         companies = (
             db.query(Company)
-            .filter(Company.durum_kodu.in_([0, 1]), Company.mail_durumu == "bekliyor")
+            .filter(Company.mail_durumu == "bekliyor")
             .limit(limit)
             .all()
         )
