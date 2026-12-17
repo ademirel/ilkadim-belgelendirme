@@ -51,3 +51,7 @@ class CampaignLog(Base):
     planlanan_tarih = Column(DateTime, nullable=True)
     gonderim_tarihi = Column(DateTime, nullable=True)
     durum = Column(String(50), default="planlandi")
+
+# Geriye dönük uyumluluk alias'ları
+UploadBatch = ExcelUpload
+EmailCampaign = CampaignLog
