@@ -117,7 +117,7 @@ def enrich_company_details(company_id: int, req: EnrichCompanyRequest, db: Sessi
     return {"status": "ok", "id": company_id}
 
 @app.get("/api/dashboard/stats")
-def get_dashboard_stats(db: Session = Depends(get_db)):
+def get_dashboard_stats(upload_id: Optional[int] = None, db: Session = Depends(get_db)):
     total = db.query(Company).count()
     grup_0 = db.query(Company).filter(Company.durum_kodu == 0).count()
     grup_1 = db.query(Company).filter(Company.durum_kodu == 1).count()
