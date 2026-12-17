@@ -212,6 +212,7 @@ def list_companies(
     mail_durumu: Optional[str] = None,
     search: Optional[str] = None,
     skip: int = 0,
+    upload_id: Optional[int] = None,
     limit: int = 100,
     db: Session = Depends(get_db)
 ):
